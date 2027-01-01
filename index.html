@@ -220,12 +220,12 @@
           <div class="bg-white/10 rounded-xl p-3 text-[11px] text-slate-100 leading-relaxed space-y-1">
             <div class="font-bold text-yellow-300">📌 서로 일정 공유·비교하는 방법</div>
             <p>1. 각자 본인 폰에서 <b>패턴 설정</b>과 <b>달력 일정·약속</b>을 입력합니다.</p>
-            <p>2. 아래 <b>내 근무표 공유 링크</b>를 눌러 링크를 복사해 상대방에게 보냅니다.</p>
+            <p>2. 아래 <b>근무표 공유 링크</b>를 눌러 링크를 복사해 상대방에게 보냅니다.</p>
             <p>3. 상대방에게 받은 링크를 아래 <b>멤버 추가 및 비교</b>에 붙여 넣으면 하나의 달력에 같이 표시됩니다.</p>
             <p class="text-[10px] text-slate-300 pt-0.5">※ 일정 수정 후에는 자동 동기화되지 않으므로 새 링크를 다시 보내주세요.</p>
           </div>
           <button id="btnCopyMyShareLink" class="w-full py-2.5 px-3 bg-yellow-300 text-slate-900 font-bold text-xs rounded-xl shadow-sm hover:bg-yellow-200 active:scale-[0.99] transition">
-            내 근무표 공유 링크
+            근무표 공유 링크
           </button>
         </div>
 
@@ -543,16 +543,22 @@
 
     function encodeSharePayload(payload) {
       try {
-        const json = JSON.stringify(payload);
-        const bytes = new TextEncoder().encode(json);
-        let binary = '';
-        bytes.forEach((b) => (binary += String.fromCharCode(b)));
-        // URL-safe Base64로 변환하여 %2B, %2F, %3D 등 불필요한 길이 증가 방지
-        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      } catch (e) {
-        console.error('Encode error:', e);
-        return '';
-      }
+     // v2 초압축 포맷 (단일 사용자용): JSON 키/따옴표 제거
+    if (payload && payload.v === 2 && typeof payload.str === 'string') {
+      const bytes = new TextEncoder().encode(payload.str);
+      let binary = '';
+      bytes.forEach((b) => (binary += String.fromCharCode(b)));
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    const json = JSON.stringify(payload);
+    const bytes = new TextEncoder().encode(json);
+    let binary = '';
+    bytes.forEach((b) => (binary += String.fromCharCode(b)));
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  } catch (e) {
+    console.error('Encode error:', e);
+    return '';
+  }
     }
 
     function decodeSharePayload(encoded) {
@@ -568,8 +574,39 @@
         const bytes = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
         const json = new TextDecoder().decode(bytes);
-        const parsed = JSON.parse(json);
-        if (!parsed) return null;
+// v2 초압축 문자열 복원 (v2|이름|시작YYMMDD|종료YYMMDD|패턴인덱스|예외|약속)
+if (text.startsWith('v2|')) {
+  const parts = text.split('|');
+  const unminDate = (s) => (s && s.length === 6 ? `20${s.slice(0, 2)}-${s.slice(2, 4)}-${s.slice(4, 6)}` : s);
+  const name = parts[1] || '상대방';
+  const startDate = unminDate(parts[2]) || '2027-01-01';
+  const endDate = parts[3] ? unminDate(parts[3]) : '';
+  const pattern = parts[4]
+    ? parts[4].split('').map((ch) => SHIFT_CODE_ORDER[Number(ch)]).filter(Boolean)
+    : [];
+  const overrides = {};
+  if (parts[5]) {
+    parts[5].split(',').forEach((item) => {
+      const [d, codeIdx, ...memoRest] = item.split(':');
+      const code = SHIFT_CODE_ORDER[Number(codeIdx)];
+      if (d && code) overrides[unminDate(d)] = { code, memo: memoRest.join(':') || '' };
+    });
+  }
+  const promises = {};
+  if (parts[6]) {
+    parts[6].split(',').forEach((item) => {
+      const [d, ...titleRest] = item.split(':');
+      if (d) promises[unminDate(d)] = titleRest.join(':') || '약속';
+    });
+  }
+  return {
+    type: 'single',
+    user: sanitizeUserState({ name, startDate, endDate, pattern, overrides, promises }),
+  };
+}
+
+const parsed = JSON.parse(text);
+if (!parsed) return null;
 
         // 축약된 overrides 포맷('2027-01-05': 'H' 또는 {code:'H', memo:''}) 복원
         const expandOverrides = (ovObj) => {
@@ -627,25 +664,31 @@
     }
 
     function compactUser(u) {
-      // 링크 길이를 대폭 줄이기 위해 shiftTypes(색상/이름 전체)와 빈 항목은 생략
-      const compact = {
-        n: u.name,
-        s: u.startDate,
-        p: u.pattern,
-      };
-      if (u.endDate) compact.e = u.endDate;
-      if (u.overrides && Object.keys(u.overrides).length > 0) {
-        const minO = {};
-        Object.keys(u.overrides).forEach((d) => {
-          const ov = u.overrides[d];
-          if (ov && ov.code) minO[d] = ov.memo ? ov : ov.code;
-        });
-        if (Object.keys(minO).length > 0) compact.o = minO;
-      }
-      if (u.promises && Object.keys(u.promises).length > 0) {
-        compact.pr = u.promises;
-      }
-      return compact;
+// JSON 대신 초압축 구분자 문자열로 변환하여 링크 길이를 최소화
+  const minDate = (d) => (d ? d.replace(/-/g, '').slice(2) : ''); // '2027-01-05' -> '270105'
+  const cleanStr = (s) => (s || '').replace(/[|,]/g, ' ');
+  const patStr = (u.pattern || [])
+    .map((c) => SHIFT_CODE_ORDER.indexOf(c))
+    .filter((i) => i >= 0)
+    .join('');
+  const ovStr = Object.keys(u.overrides || {})
+    .map((d) => {
+      const ov = u.overrides[d];
+      if (!ov || !ov.code) return '';
+      const idx = SHIFT_CODE_ORDER.indexOf(ov.code);
+      if (idx < 0) return '';
+      return ov.memo ? `${minDate(d)}:${idx}:${cleanStr(ov.memo)}` : `${minDate(d)}:${idx}`;
+    })
+    .filter(Boolean)
+    .join(',');
+  const prStr = Object.keys(u.promises || {})
+    .map((d) => `${minDate(d)}:${cleanStr(u.promises[d] || '약속')}`)
+    .join(',');
+
+  return {
+    v: 2,
+    str: `v2|${cleanStr(u.name)}|${minDate(u.startDate)}|${minDate(u.endDate)}|${patStr}|${ovStr}|${prStr}`,
+  };
     }
 
     function saveToStorage(key, value) {
@@ -1414,7 +1457,7 @@
       // 공유 링크 복사
       document.getElementById('btnCopyMyShareLink').addEventListener('click', () => {
         const url = buildMyShareUrl();
-        if (copyTextFallback(url)) showToast('내 근무표 공유 링크가 복사되었습니다!', 'success');
+        if (copyTextFallback(url)) showToast('근무표 공유 링크가 복사되었습니다!', 'success');
         else showToast('복사에 실패했습니다.', 'error');
       });
 
