@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>교대근무 스케줄 공유 (2027)</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -22,17 +22,30 @@
     };
   </script>
   <style>
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
     body {
       background-color: #f3f4f6;
       -webkit-tap-highlight-color: transparent;
-      overscroll-behavior-y: none;
-    }
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
+      -webkit-overflow-scrolling: touch;
+      overflow-y: auto;
+      overflow-x: hidden;
     }
     .no-scrollbar {
       -ms-overflow-style: none;
       scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    /* 모달 내부 스크롤 자연스럽게 개선 */
+    .modal-anim {
+      animation: modalIn 0.2s ease-out forwards;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
     }
     @keyframes slideUpFade {
       0% { opacity: 0; transform: translate(-50%, 16px); }
@@ -55,7 +68,7 @@
 <body class="text-slate-800 antialiased">
 
   <!-- 전체 모바일 앱 컨테이너 -->
-  <div class="mx-auto min-h-screen max-w-md bg-white shadow-xl flex flex-col relative pb-20">
+  <div class="mx-auto min-h-screen max-w-md bg-white shadow-xl flex flex-col relative pb-32" style="padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));">
 
     <!-- 상단 헤더 -->
     <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-100 px-4 pt-3 pb-2.5">
@@ -96,7 +109,7 @@
 
     <main class="flex-1">
       <!-- ================= TAB 1: 달력 ================= -->
-      <section id="tab-calendar" class="px-4 pt-3 pb-8 space-y-3">
+      <section id="tab-calendar" class="px-4 pt-5 pb-12 space-y-3">
         <!-- 월 이동 바 -->
         <div class="flex items-center justify-between bg-slate-50 rounded-2xl p-2 border border-slate-100">
           <button id="btnPrevMonth" class="w-9 h-9 rounded-xl bg-white shadow-sm border border-slate-100 flex items-center justify-center text-slate-600 hover:text-slate-900 active:scale-95 transition" aria-label="이전 달">
@@ -151,7 +164,7 @@
       </section>
 
       <!-- ================= TAB 2: 패턴 설정 ================= -->
-      <section id="tab-pattern" class="hidden px-4 pt-4 pb-8 space-y-5">
+      <section id="tab-pattern" class="hidden px-4 pt-5 pb-12 space-y-5">
 
         <!-- 내 이름 & 기준 시작일 -->
         <div class="bg-slate-50 rounded-2xl p-4 border border-slate-100 space-y-3.5">
@@ -222,53 +235,26 @@
       </section>
 
       <!-- ================= TAB 3: 공유 / 그룹 비교 ================= -->
-      <section id="tab-share" class="hidden px-4 pt-4 pb-8 space-y-5">
+      <section id="tab-share" class="hidden px-4 pt-5 pb-12 space-y-5">
 
         <!-- 내 스케줄 & 그룹 공유 링크 카드 -->
         <div class="bg-gradient-to-br from-slate-900 via-purple-900 to-pink-800 rounded-2xl p-4 text-white shadow-lg space-y-3">
           <div>
             <h2 class="text-base font-bold">링크로 공유하기</h2>
-            <p class="text-xs text-slate-200 mt-0.5 leading-relaxed">
-              서버 없이 내 근무·약속 또는 그룹 전체 스케줄을 주소(<code class="bg-white/15 px-1 rounded">#data=...</code>)에 담아 공유합니다.
+            <p class="text-xs text-slate-200 mt-1 leading-relaxed">
+              서버 없이 각자 스마트폰에 저장되므로, 서로의 일정을 같은 달력에서 보려면 아래 순서대로 링크를 주고받아야 합니다.
             </p>
           </div>
-          <div class="bg-white/15 rounded-xl p-2.5 text-[11px] font-mono break-all line-clamp-2" id="shareUrlPreview">
-            https://...
+          <div class="bg-white/10 rounded-xl p-3 text-[11px] text-slate-100 leading-relaxed space-y-1">
+            <div class="font-bold text-yellow-300">📌 서로 일정 공유·비교하는 방법</div>
+            <p>1. 각자 본인 폰에서 <b>패턴 설정</b>과 <b>달력 일정·약속</b>을 입력합니다.</p>
+            <p>2. 아래 <b>내 근무표 공유 링크</b>를 눌러 링크를 복사해 상대방에게 보냅니다.</p>
+            <p>3. 상대방에게 받은 링크를 아래 <b>멤버 추가 및 비교</b>에 붙여 넣으면 하나의 달력에 같이 표시됩니다.</p>
+            <p class="text-[10px] text-slate-300 pt-0.5">※ 일정 수정 후에는 자동 동기화되지 않으므로 새 링크를 다시 보내주세요.</p>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button id="btnCopyMyShareLink" class="py-2.5 px-2 bg-yellow-300 text-slate-900 font-bold text-xs rounded-xl shadow-sm hover:bg-yellow-200 active:scale-[0.99] transition">
-              내 근무표 공유 링크
-            </button>
-            <button id="btnCopyGroupShareLink" class="py-2.5 px-2 bg-pink-400 text-white font-bold text-xs rounded-xl shadow-sm hover:bg-pink-300 active:scale-[0.99] transition">
-              전체 공유 링크
-            </button>
-          </div>
-        </div>
-
-        <!-- 목적별 여러 개의 공유 링크 생성 및 관리 -->
-        <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 shadow-sm">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-bold text-slate-900">목적별 공유 링크 목록 (<span id="savedLinksCountBadge">0</span>개)</h2>
-          </div>
-          <p class="text-xs text-slate-500 leading-relaxed">
-            전달할 대상에 따라 링크 이름을 정하고 포함할 멤버를 선택해 여러 개의 링크로 구분해 보관·복사할 수 있습니다.
-          </p>
-          <div class="space-y-2">
-            <input type="text" id="inputShareLinkTitle" placeholder="링크 이름 (예: 가족용, A팀 전달용, 친구 모임)"
-              class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400" />
-            <div class="space-y-1">
-              <div class="text-[11px] font-bold text-slate-600">링크에 포함할 대상 선택 (나는 항상 포함)</div>
-              <div id="shareLinkMemberCheckboxes" class="flex flex-wrap gap-1.5">
-                <!-- JS로 렌더링 -->
-              </div>
-            </div>
-            <button id="btnCreateNamedShareLink" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition active:scale-[0.99]">
-              + 새 공유 링크 만들기
-            </button>
-          </div>
-          <div id="savedShareLinksList" class="space-y-2 pt-1">
-            <!-- JS로 렌더링 -->
-          </div>
+          <button id="btnCopyMyShareLink" class="w-full py-2.5 px-3 bg-yellow-300 text-slate-900 font-bold text-xs rounded-xl shadow-sm hover:bg-yellow-200 active:scale-[0.99] transition">
+            내 근무표 공유 링크
+          </button>
         </div>
 
         <!-- 다중 멤버 관리 -->
@@ -298,36 +284,22 @@
             <!-- JS로 렌더링 -->
           </div>
         </div>
-
-        <!-- 데이터 관리 -->
-        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/70 space-y-2.5">
-          <h3 class="text-xs font-bold text-slate-700">저장 데이터 관리</h3>
-          <p class="text-[11px] text-slate-500">모든 설정, 약속, 그룹 멤버는 브라우저(localStorage)에 자동 저장됩니다.</p>
-          <div class="flex items-center gap-2 pt-1">
-            <button id="btnClearOverrides" class="flex-1 py-2 bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl hover:bg-slate-100 transition">
-              수정/약속만 초기화
-            </button>
-            <button id="btnResetAll" class="flex-1 py-2 bg-white border border-rose-200 text-rose-600 text-xs font-semibold rounded-xl hover:bg-rose-50 transition">
-              전체 초기화
-            </button>
-          </div>
-        </div>
       </section>
     </main>
 
     <!-- 하단 탭 내비게이션 -->
-    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur border-t border-slate-200 grid grid-cols-3 z-40">
-      <button data-tab="calendar" class="nav-tab flex flex-col items-center justify-center py-2.5 gap-0.5 text-slate-900">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-        <span class="text-[11px] font-bold">달력</span>
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md h-16 bg-white/95 backdrop-blur border-t border-slate-200 grid grid-cols-3 z-40" style="box-sizing: content-box; padding-bottom: env(safe-area-inset-bottom, 0px);">
+      <button data-tab="calendar" class="nav-tab flex flex-col items-center justify-center h-full gap-0.5 text-slate-900">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span class="text-[11px] font-bold leading-none">달력</span>
       </button>
-      <button data-tab="pattern" class="nav-tab flex flex-col items-center justify-center py-2.5 gap-0.5 text-slate-400">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
-        <span class="text-[11px] font-medium">패턴 설정</span>
+      <button data-tab="pattern" class="nav-tab flex flex-col items-center justify-center h-full gap-0.5 text-slate-400">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+        <span class="text-[11px] font-medium leading-none">패턴 설정</span>
       </button>
-      <button data-tab="share" class="nav-tab flex flex-col items-center justify-center py-2.5 gap-0.5 text-slate-400">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-        <span class="text-[11px] font-medium">그룹/공유</span>
+      <button data-tab="share" class="nav-tab flex flex-col items-center justify-center h-full gap-0.5 text-slate-400">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span class="text-[11px] font-medium leading-none">그룹/공유</span>
       </button>
     </nav>
 
@@ -468,7 +440,6 @@
      */
     const STORAGE_KEY = 'shift_share_app_2027_v2';
     const GROUP_KEY = 'shift_share_group_2027_v2';
-    const SAVED_LINKS_KEY = 'shift_share_saved_links_2027_v1';
     const KR_HOLIDAYS_2027 = {
       '2027-01-01': '신정',
       '2027-02-06': '설날 연휴',
@@ -533,7 +504,6 @@
       id: m.id || 'm_' + Math.random().toString(36).slice(2, 8),
       visible: m.visible !== false,
     }));
-    let savedShareLinks = loadFromStorage(SAVED_LINKS_KEY) || [];
     let isViewingIncomingShare = false;
     let incomingShareRaw = null;
 
@@ -1138,93 +1108,8 @@
       return `${baseUrl}#data=${encodeSharePayload(compactUser(myState))}`;
     }
 
-    function buildGroupShareUrl() {
-      const baseUrl = window.location.href.split('#')[0];
-      const all = [compactUser(myState), ...groupMembers.map(compactUser)];
-      return `${baseUrl}#data=${encodeSharePayload({ g: all })}`;
-    }
-
-    function buildCustomShareUrl(memberIds) {
-      const baseUrl = window.location.href.split('#')[0];
-      const selected = groupMembers.filter((m) => memberIds.includes(m.id));
-      if (selected.length === 0) {
-        return `${baseUrl}#data=${encodeSharePayload(compactUser(myState))}`;
-      }
-      const all = [compactUser(myState), ...selected.map(compactUser)];
-      return `${baseUrl}#data=${encodeSharePayload({ g: all })}`;
-    }
-
     function renderShareTab() {
-      document.getElementById('shareUrlPreview').textContent = buildMyShareUrl();
       document.getElementById('groupCountBadge').textContent = groupMembers.length;
-
-      // 목적별 공유 링크 - 멤버 선택 체크박스
-      const cbWrap = document.getElementById('shareLinkMemberCheckboxes');
-      if (groupMembers.length === 0) {
-        cbWrap.innerHTML = '<span class="text-[11px] text-slate-400">추가된 멤버가 없어 내 근무표만 포함됩니다.</span>';
-      } else {
-        cbWrap.innerHTML = groupMembers
-          .map(
-            (m) => `
-            <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-50 border border-slate-200 cursor-pointer">
-              <input type="checkbox" class="share-link-member-cb rounded accent-pink-500" value="${m.id}" checked />
-              <span>${m.name}</span>
-            </label>`
-          )
-          .join('');
-      }
-
-      // 저장된 목적별 공유 링크 목록
-      document.getElementById('savedLinksCountBadge').textContent = savedShareLinks.length;
-      const savedList = document.getElementById('savedShareLinksList');
-      if (savedShareLinks.length === 0) {
-        savedList.innerHTML =
-          '<div class="text-center text-xs text-slate-400 py-3 bg-slate-50 rounded-xl border border-dashed border-slate-200">저장된 공유 링크가 없습니다.</div>';
-      } else {
-        savedList.innerHTML = savedShareLinks
-          .map(
-            (link) => `
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-xs font-bold text-slate-900 truncate">${link.title}</div>
-                  <div class="text-[10px] text-slate-500 truncate">포함: ${link.memberLabel}</div>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" data-link-action="copy" data-link-id="${link.id}"
-                    class="px-2.5 py-1 text-[10px] font-bold bg-pink-500 text-white rounded-lg hover:bg-pink-600">
-                    복사
-                  </button>
-                  <button type="button" data-link-action="del" data-link-id="${link.id}"
-                    class="w-6 h-6 rounded-lg bg-white border border-slate-200 text-rose-500 hover:bg-rose-50 font-bold text-xs">
-                    ×
-                  </button>
-                </div>
-              </div>
-              <div class="text-[10px] font-mono text-slate-400 truncate bg-white px-2 py-1 rounded border border-slate-100">${link.url}</div>
-            </div>`
-          )
-          .join('');
-
-        savedList.querySelectorAll('button').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const id = btn.dataset.linkId;
-            if (btn.dataset.linkAction === 'copy') {
-              const target = savedShareLinks.find((l) => l.id === id);
-              if (target && copyTextFallback(target.url)) {
-                showToast(`[${target.title}] 링크가 복사되었습니다!`, 'success');
-              } else {
-                showToast('복사에 실패했습니다.', 'error');
-              }
-            } else if (btn.dataset.linkAction === 'del') {
-              savedShareLinks = savedShareLinks.filter((l) => l.id !== id);
-              saveToStorage(SAVED_LINKS_KEY, savedShareLinks);
-              renderShareTab();
-              showToast('공유 링크를 삭제했습니다.');
-            }
-          });
-        });
-      }
 
       const list = document.getElementById('groupMembersList');
       if (groupMembers.length === 0) {
@@ -1570,40 +1455,8 @@
       // 공유 링크 복사
       document.getElementById('btnCopyMyShareLink').addEventListener('click', () => {
         const url = buildMyShareUrl();
-        document.getElementById('shareUrlPreview').textContent = url;
         if (copyTextFallback(url)) showToast('내 근무표 공유 링크가 복사되었습니다!', 'success');
         else showToast('복사에 실패했습니다.', 'error');
-      });
-
-      document.getElementById('btnCopyGroupShareLink').addEventListener('click', () => {
-        const url = buildGroupShareUrl();
-        document.getElementById('shareUrlPreview').textContent = url;
-        if (copyTextFallback(url)) showToast('전체 공유 링크가 복사되었습니다!', 'success');
-        else showToast('복사에 실패했습니다.', 'error');
-      });
-
-      document.getElementById('btnCreateNamedShareLink').addEventListener('click', () => {
-        const titleInput = document.getElementById('inputShareLinkTitle');
-        const title = titleInput.value.trim() || `공유 링크 #${savedShareLinks.length + 1}`;
-        const checkedIds = Array.from(document.querySelectorAll('.share-link-member-cb:checked')).map(
-          (cb) => cb.value
-        );
-        const selectedNames = groupMembers
-          .filter((m) => checkedIds.includes(m.id))
-          .map((m) => m.name);
-        const memberLabel = [myState.name || '나', ...selectedNames].join(', ');
-        const url = buildCustomShareUrl(checkedIds);
-
-        savedShareLinks.unshift({
-          id: 'lnk_' + Math.random().toString(36).slice(2, 8),
-          title,
-          memberLabel,
-          url,
-        });
-        saveToStorage(SAVED_LINKS_KEY, savedShareLinks);
-        titleInput.value = '';
-        renderShareTab();
-        showToast(`[${title}] 링크가 생성되었습니다!`, 'success');
       });
 
       // 링크로 멤버 추가
@@ -1668,33 +1521,6 @@
           renderHeader();
           renderCalendar();
           showToast('그룹 멤버를 모두 삭제했습니다.');
-        });
-      });
-
-      // 초기화 버튼
-      document.getElementById('btnClearOverrides').addEventListener('click', () => {
-        openConfirm('수정/약속 초기화', '날짜별 근무 수정 기록과 등록된 약속을 모두 삭제할까요?', () => {
-          myState.overrides = {};
-          myState.promises = {};
-          saveToStorage(STORAGE_KEY, myState);
-          renderCalendar();
-          showToast('수정 및 약속 기록이 초기화되었습니다.');
-        });
-      });
-
-      document.getElementById('btnResetAll').addEventListener('click', () => {
-        openConfirm('전체 초기화', '내 설정, 약속, 그룹 멤버를 모두 처음 상태로 되돌릴까요?', () => {
-          myState = JSON.parse(JSON.stringify(DEFAULT_STATE));
-          groupMembers = [];
-          viewState = myState;
-          isViewingIncomingShare = false;
-          localStorage.removeItem(STORAGE_KEY);
-          localStorage.removeItem(GROUP_KEY);
-          renderHeader();
-          renderCalendar();
-          renderPatternTab();
-          renderShareTab();
-          showToast('모든 데이터가 초기화되었습니다.');
         });
       });
 
