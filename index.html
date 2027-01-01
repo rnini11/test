@@ -158,7 +158,7 @@
             </div>
             <input type="date" id="inputEndDate"
               class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400" />
-            <p class="text-[11px] text-slate-400 mt-1">월 단위로 패턴이 바뀔 때 지정하세요. 비워두면 계속 반복됩니다.</p>
+            <p class="text-[11px] text-slate-400 mt-1">지정한 기간에만 패턴이 적용됩니다.</p>
           </div>
         </div>
 
@@ -748,12 +748,13 @@ if (!parsed) return null;
     }
 
     function getBaseShiftCode(state, dateStr) {
-      if (!state || !state.pattern || state.pattern.length === 0 || !state.startDate) return null;
-      const d = diffDays(state.startDate, dateStr);
-      if (state.endDate && dateStr > state.endDate) return null;
-      const len = state.pattern.length;
-      const idx = ((d % len) + len) % len;
-      return state.pattern[idx];
+  if (!state || !state.pattern || state.pattern.length === 0 || !state.startDate) return null;
+  if (dateStr < state.startDate) return null;
+  if (state.endDate && dateStr > state.endDate) return null;
+  const d = diffDays(state.startDate, dateStr);
+  const len = state.pattern.length;
+  const idx = ((d % len) + len) % len;
+  return state.pattern[idx];
     }
 
     function getEffectiveShift(state, dateStr) {
@@ -1446,12 +1447,39 @@ if (!parsed) return null;
       });
 
       document.getElementById('btnSavePatternAndView').addEventListener('click', () => {
-        saveToStorage(STORAGE_KEY, myState);
-        isViewingIncomingShare = false;
-        viewState = myState;
-        renderHeader();
-        switchTab('calendar');
-        showToast('패턴 설정을 적용했습니다.', 'success');
+const start = myState.startDate;
+  const end = myState.endDate;
+  const pat = myState.pattern;
+
+  if (!start || !end) {
+    showToast('적용할 시작일과 종료일을 모두 선택해 주세요.', 'error');
+    return;
+  }
+  if (end < start) {
+    showToast('종료일은 시작일 이후로 설정해 주세요.', 'error');
+    return;
+  }
+  if (!pat || pat.length === 0) {
+    showToast('반복주기 배열에 근무를 추가해 주세요.', 'error');
+    return;
+  }
+
+  // 설정한 기간(시작일~종료일)에만 일회성으로 덮어쓰기(다른 기간 일정 유지)
+  const totalDays = diffDays(start, end);
+  const startObj = parseLocalDate(start);
+  for (let i = 0; i <= totalDays; i++) {
+    const cur = new Date(startObj.getFullYear(), startObj.getMonth(), startObj.getDate() + i);
+    const dateStr = formatDate(cur.getFullYear(), cur.getMonth(), cur.getDate());
+    const code = pat[i % pat.length];
+    myState.overrides[dateStr] = { code, memo: '' };
+  }
+
+  saveToStorage(STORAGE_KEY, myState);
+  isViewingIncomingShare = false;
+  viewState = myState;
+  renderHeader();
+  switchTab('calendar');
+  showToast(`${start} ~ ${end} 기간에 패턴을 적용했습니다.`, 'success');
       });
 
       // 공유 링크 복사
