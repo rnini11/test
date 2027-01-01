@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>교대근무 스케줄 공유 (2027)</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes slideUpFade {
+      0% { opacity: 0; transform: translate(-50%, 16px); }
+      15% { opacity: 1; transform: translate(-50%, 0); }
+      85% { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, 10px); }
+    }
+    .toast-anim {
+      animation: slideUpFade 2.6s ease-in-out forwards;
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(20px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-anim {
+      animation: modalIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- 전체 모바일 앱 컨테이너 -->
+  <div class="mx-auto min-h-screen max-w-md bg-white shadow-xl flex flex-col relative pb-20">
+
+    <!-- 상단 헤더 -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-100 px-4 pt-3 pb-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-slate-900 text-yellow-300 flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
+            교
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm font-bold text-slate-900 truncate flex items-center gap-1.5">
+              <span id="headerUserName">나의 근무표</span>
+              <span id="sharedBadge" class="hidden px-1.5 py-0.5 text-[10px] font-semibold bg-pink-100 text-pink-700 rounded-md">공유됨</span>
+            </h1>
+            <p class="text-[11px] text-slate-400 truncate" id="headerSubText">주간·야간 교대 & 여러 명 비교 달력</p>
+          </div>
+        </div>
+        <button id="btnGoToday" class="px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-95 rounded-lg transition shrink-0">
+          오늘(27.01)
+        </button>
+      </div>
+
+    <!-- 상단 헤더 (공유 링크로 접속했을 때만 표시) -->
+    <header id="appHeader" class="hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-100 px-4 py-2.5">
+      <div id="incomingShareBanner" class="hidden p-2.5 rounded-xl bg-pink-50 border border-pink-200 flex items-center justify-between gap-2">
+        <div class="text-xs text-pink-900 leading-snug min-w-0">
+          <span class="font-bold" id="incomingShareName">상대방</span>님의 근무표를 보고 있어요.
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnSaveSharedToGroup" class="px-2.5 py-1 text-[11px] font-bold bg-pink-500 text-white rounded-lg hover:bg-pink-600 transition">
+            그룹에 추가
+          </button>
+          <button id="btnDismissShared" class="px-2 py-1 text-[11px] font-semibold bg-white text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-50 transition">
+            내 달력
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- ================= TAB 1: 달력 ================= -->
+      <section id="tab-calendar" class="px-4 pt-3 pb-8 space-y-3">
+        <!-- 월 이동 바 -->
+        <div class="flex items-center justify-between bg-slate-50 rounded-2xl p-2 border border-slate-100">
+          <button id="btnPrevMonth" class="w-9 h-9 rounded-xl bg-white shadow-sm border border-slate-100 flex items-center justify-center text-slate-600 hover:text-slate-900 active:scale-95 transition" aria-label="이전 달">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <div class="text-center">
+            <div class="text-lg font-bold text-slate-900 tracking-tight" id="currentMonthLabel">2027년 1월</div>
+          </div>
+          <button id="btnNextMonth" class="w-9 h-9 rounded-xl bg-white shadow-sm border border-slate-100 flex items-center justify-center text-slate-600 hover:text-slate-900 active:scale-95 transition" aria-label="다음 달">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <!-- 다중 그룹 비교 컨트롤 바 -->
+        <div id="compareActiveBar" class="hidden rounded-2xl bg-slate-50 border border-slate-200 p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="w-2 h-2 rounded-full bg-pink-500 shrink-0"></span>
+              <span class="text-xs font-bold text-slate-800 truncate" id="compareActiveSummary">그룹 비교 중</span>
+            </div>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold text-slate-700 shrink-0">
+              <input type="checkbox" id="toggleOnlyCommonOff" class="rounded accent-pink-500 focus:ring-0" />
+              <span>같이 쉬는 날 강조</span>
+            </label>
+          </div>
+          <!-- 비교 대상 멤버 선택 칩 -->
+          <div id="compareMemberChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <!-- JS로 렌더링 -->
+          </div>
+        </div>
+
+        <!-- 요일 헤더 -->
+        <div class="grid grid-cols-7 text-center text-[11px] font-semibold text-slate-400 px-0.5">
+          <div class="text-rose-500">일</div>
+          <div>월</div>
+          <div>화</div>
+          <div>수</div>
+          <div>목</div>
+          <div>금</div>
+          <div class="text-blue-500">토</div>
+        </div>
+
+        <!-- 달력 그리드 -->
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1">
+          <!-- JS로 렌더링 -->
+        </div>
+
+        <!-- 범례 -->
+        <div class="flex flex-wrap items-center gap-1.5 px-1" id="legendContainer">
+          <!-- JS로 렌더링 -->
+        </div>
+      </section>
+
+      <!-- ================= TAB 2: 패턴 설정 ================= -->
+      <section id="tab-pattern" class="hidden px-4 pt-4 pb-8 space-y-5">
+
+        <!-- 내 이름 & 기준 시작일 -->
+        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-100 space-y-3.5">
+          <div>
+            <label for="inputUserName" class="block text-xs font-bold text-slate-700 mb-1.5">내 이름 / 닉네임</label>
+            <input type="text" id="inputUserName" placeholder="예: 김간호, 박기사, 나"
+              class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400" />
+          </div>
+          <div>
+            <label for="inputStartDate" class="block text-xs font-bold text-slate-700 mb-1.5">패턴 기준 시작일</label>
+            <input type="date" id="inputStartDate"
+              class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400" />
+            <p class="text-[11px] text-slate-400 mt-1">설정한 반복 주기의 1일차 근무가 시작되는 날짜입니다.</p>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="inputEndDate" class="block text-xs font-bold text-slate-700">패턴 기준 종료일 (선택)</label>
+              <button type="button" id="btnClearEndDate" class="text-[11px] font-semibold text-slate-500 hover:underline">종료일 지우기</button>
+            </div>
+            <input type="date" id="inputEndDate"
+              class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-yellow-400" />
+            <p class="text-[11px] text-slate-400 mt-1">월 단위로 패턴이 바뀔 때 지정하세요. 비워두면 계속 반복됩니다.</p>
+          </div>
+        </div>
+
+        <!-- 반복주기 배열 설정 (직접 구성) -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold text-slate-700">반복주기 배열 설정</h2>
+            <span id="patternLengthBadge" class="px-2 py-0.5 text-[11px] font-bold bg-slate-900 text-yellow-300 rounded-full">총 0일 주기</span>
+          </div>
+
+          <div id="patternChipsContainer" class="flex flex-wrap gap-1.5 min-h-[44px] p-2.5 rounded-xl bg-slate-50 border border-dashed border-slate-200 items-center">
+            <!-- JS로 렌더링 -->
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-semibold text-slate-500">눌러서 주기 뒤에 추가:</div>
+            <div id="addShiftButtons" class="grid grid-cols-4 gap-1.5">
+              <!-- JS로 렌더링 -->
+            </div>
+          </div>
+
+          <div class="flex gap-2 pt-1">
+            <button type="button" id="btnDuplicatePattern" class="flex-1 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+              현재 배열 1회 복제
+            </button>
+            <button type="button" id="btnClearPattern" class="px-4 py-2 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition">
+              전체 비우기
+            </button>
+          </div>
+        </div>
+
+        <!-- 근무 코드 커스터마이징 -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold text-slate-700">근무 코드 / 시간 / 색상</h2>
+            <button id="btnResetShiftTypes" class="text-[11px] text-slate-500 hover:underline">기본색 복원</button>
+          </div>
+          <div id="shiftTypesEditor" class="space-y-2">
+            <!-- JS로 렌더링 -->
+          </div>
+        </div>
+
+        <button id="btnSavePatternAndView" class="w-full py-3.5 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-sm rounded-2xl shadow-md transition">
+          설정 저장하고 달력 보기
+        </button>
+      </section>
+
+      <!-- ================= TAB 3: 공유 / 그룹 비교 ================= -->
+      <section id="tab-share" class="hidden px-4 pt-4 pb-8 space-y-5">
+
+        <!-- 내 스케줄 & 그룹 공유 링크 카드 -->
+        <div class="bg-gradient-to-br from-slate-900 via-purple-900 to-pink-800 rounded-2xl p-4 text-white shadow-lg space-y-3">
+          <div>
+            <h2 class="text-base font-bold">링크로 공유하기</h2>
+            <p class="text-xs text-slate-200 mt-0.5 leading-relaxed">
+              서버 없이 내 근무·약속 또는 그룹 전체 스케줄을 주소(<code class="bg-white/15 px-1 rounded">#data=...</code>)에 담아 공유합니다.
+            </p>
+          </div>
+          <div class="bg-white/15 rounded-xl p-2.5 text-[11px] font-mono break-all line-clamp-2" id="shareUrlPreview">
+            https://...
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnCopyMyShareLink" class="py-2.5 px-2 bg-yellow-300 text-slate-900 font-bold text-xs rounded-xl shadow-sm hover:bg-yellow-200 active:scale-[0.99] transition">
+              내 근무표 공유 링크
+            </button>
+            <button id="btnCopyGroupShareLink" class="py-2.5 px-2 bg-pink-400 text-white font-bold text-xs rounded-xl shadow-sm hover:bg-pink-300 active:scale-[0.99] transition">
+              전체 공유 링크
+            </button>
+          </div>
+        </div>
+
+        <!-- 목적별 여러 개의 공유 링크 생성 및 관리 -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-900">목적별 공유 링크 목록 (<span id="savedLinksCountBadge">0</span>개)</h2>
+          </div>
+          <p class="text-xs text-slate-500 leading-relaxed">
+            전달할 대상에 따라 링크 이름을 정하고 포함할 멤버를 선택해 여러 개의 링크로 구분해 보관·복사할 수 있습니다.
+          </p>
+          <div class="space-y-2">
+            <input type="text" id="inputShareLinkTitle" placeholder="링크 이름 (예: 가족용, A팀 전달용, 친구 모임)"
+              class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400" />
+            <div class="space-y-1">
+              <div class="text-[11px] font-bold text-slate-600">링크에 포함할 대상 선택 (나는 항상 포함)</div>
+              <div id="shareLinkMemberCheckboxes" class="flex flex-wrap gap-1.5">
+                <!-- JS로 렌더링 -->
+              </div>
+            </div>
+            <button id="btnCreateNamedShareLink" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition active:scale-[0.99]">
+              + 새 공유 링크 만들기
+            </button>
+          </div>
+          <div id="savedShareLinksList" class="space-y-2 pt-1">
+            <!-- JS로 렌더링 -->
+          </div>
+        </div>
+
+        <!-- 다중 멤버 관리 -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 shadow-sm">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-900">멤버 추가 및 비교 (<span id="groupCountBadge">0</span>명)</h2>
+            <button id="btnClearAllMembers" class="text-[11px] text-rose-500 font-semibold hover:underline">전체 삭제</button>
+          </div>
+
+          <p class="text-xs text-slate-500 leading-relaxed">
+            친구나 동료가 보낸 공유 링크를 붙여넣어 여러 명의 근무표와 약속을 한 번에 비교하세요.
+          </p>
+
+          <textarea id="inputCompareLink" rows="2" placeholder="여기에 상대방의 공유 링크(또는 #data=...)를 붙여넣으세요..."
+            class="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400 resize-none"></textarea>
+          <div class="flex gap-2">
+            <button id="btnAddMemberFromLink" class="flex-1 py-2.5 bg-pink-500 hover:bg-pink-600 text-white text-xs font-bold rounded-xl transition active:scale-[0.99]">
+              링크로 멤버 추가
+            </button>
+            <button id="btnOpenManualMemberModal" class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+              직접 추가
+            </button>
+          </div>
+
+          <!-- 등록된 멤버 리스트 -->
+          <div id="groupMembersList" class="space-y-2 pt-1">
+            <!-- JS로 렌더링 -->
+          </div>
+        </div>
+
+        <!-- 데이터 관리 -->
+        <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/70 space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-700">저장 데이터 관리</h3>
+          <p class="text-[11px] text-slate-500">모든 설정, 약속, 그룹 멤버는 브라우저(localStorage)에 자동 저장됩니다.</p>
+          <div class="flex items-center gap-2 pt-1">
+            <button id="btnClearOverrides" class="flex-1 py-2 bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl hover:bg-slate-100 transition">
+              수정/약속만 초기화
+            </button>
+            <button id="btnResetAll" class="flex-1 py-2 bg-white border border-rose-200 text-rose-600 text-xs font-semibold rounded-xl hover:bg-rose-50 transition">
+              전체 초기화
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 하단 탭 내비게이션 -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur border-t border-slate-200 grid grid-cols-3 z-40">
+      <button data-tab="calendar" class="nav-tab flex flex-col items-center justify-center py-2.5 gap-0.5 text-slate-900">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span class="text-[11px] font-bold">달력</span>
+      </button>
+      <button data-tab="pattern" class="nav-tab flex flex-col items-center justify-center py-2.5 gap-0.5 text-slate-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+        <span class="text-[11px] font-medium">패턴 설정</span>
+      </button>
+      <button data-tab="share" class="nav-tab flex flex-col items-center justify-center py-2.5 gap-0.5 text-slate-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span class="text-[11px] font-medium">그룹/공유</span>
+      </button>
+    </nav>
+
+    <!-- ================= 개별 날짜 수정 + 약속(분홍색) 모달 ================= -->
+    <div id="overrideModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="modal-anim w-full max-w-md max-h-[90vh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-bold text-slate-900" id="modalDateTitle">2027년 1월 1일</h3>
+              <span id="modalHolidayBadge" class="hidden px-2 py-0.5 text-[11px] font-bold bg-rose-100 text-rose-600 rounded-md">신정</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5" id="modalBaseShiftDesc">기본 패턴: 주간(D)</p>
+          </div>
+          <button id="btnCloseModal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center hover:bg-slate-200 text-lg">
+            ×
+          </button>
+        </div>
+
+        <!-- 선택된 날짜의 그룹원 근무 요약 -->
+        <div id="modalGroupStatusWrap" class="hidden p-3 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
+          <div class="text-[11px] font-bold text-slate-600">이날 그룹원 근무 현황</div>
+          <div id="modalGroupStatusList" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 약속(분홍색) 섹션 -->
+        <div class="p-3.5 rounded-2xl bg-pink-50 border border-pink-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label for="modalPromiseToggle" class="flex items-center gap-2 cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-full bg-pink-500"></span>
+              <span class="text-xs font-bold text-pink-900">이 날짜에 약속 표시 (분홍색)</span>
+            </label>
+            <input type="checkbox" id="modalPromiseToggle" class="w-5 h-5 rounded accent-pink-500 cursor-pointer" />
+          </div>
+          <div id="modalPromiseTitleWrap" class="hidden">
+            <input type="text" id="modalPromiseTitleInput" placeholder="약속 내용 (예: 저녁 모임, 여행, 병원 등)"
+              class="w-full px-3 py-2 text-xs bg-white border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400 text-pink-950 placeholder:text-pink-300" />
+          </div>
+        </div>
+
+        <!-- 내 근무 예외 수정 -->
+        <div id="modalMyEditSection" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-2">내 근무 변경</label>
+            <div id="modalShiftOptions" class="grid grid-cols-4 gap-1.5">
+              <!-- JS로 렌더링 -->
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">빠른 예외 태그</label>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-quick="H:연차" class="quick-override-btn px-2.5 py-1.5 text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-200">연차</button>
+              <button type="button" data-quick="H:반차" class="quick-override-btn px-2.5 py-1.5 text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-200">반차</button>
+              <button type="button" data-quick="DAY:대근(데이)" class="quick-override-btn px-2.5 py-1.5 text-xs font-semibold bg-yellow-100 text-yellow-800 border border-yellow-300 rounded-lg hover:bg-yellow-200">대근(데이)</button>
+              <button type="button" data-quick="EVE:대근(이브닝)" class="quick-override-btn px-2.5 py-1.5 text-xs font-semibold bg-blue-100 text-blue-800 border border-blue-300 rounded-lg hover:bg-blue-200">대근(이브닝)</button>
+              <button type="button" data-quick="NIGHT:대근(나이트)" class="quick-override-btn px-2.5 py-1.5 text-xs font-semibold bg-purple-100 text-purple-800 border border-purple-300 rounded-lg hover:bg-purple-200">대근(나이트)</button>
+              <button type="button" data-quick="H:휴무변경" class="quick-override-btn px-2.5 py-1.5 text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-200">휴무변경</button>
+          <!-- 내 근무 예외 수정 -->
+        <div id="modalMyEditSection" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-2">내 근무 변경</label>
+            <div id="modalShiftOptions" class="grid grid-cols-4 gap-1.5">
+              <!-- JS로 렌더링 -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 하단 액션 -->
+        <div class="flex gap-2 pt-1">
+          <button id="btnDeleteOverride" class="px-4 py-3 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition">
+            기본값 복원
+          </button>
+          <button id="btnSaveOverride" class="flex-1 py-3 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl shadow-md transition">
+            저장하기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 그룹 멤버 직접 추가 모달 -->
+    <div id="manualMemberModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+      <div class="modal-anim w-full max-w-xs bg-white rounded-2xl p-5 shadow-2xl space-y-3.5">
+        <h3 class="text-sm font-bold text-slate-900">그룹 멤버 직접 추가</h3>
+        <div>
+    <!-- 멤버 직접 추가 모달 -->
+    <div id="manualMemberModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+      <div class="modal-anim w-full max-w-xs bg-white rounded-2xl p-5 shadow-2xl space-y-3.5">
+        <h3 class="text-sm font-bold text-slate-900">멤버 직접 추가</h3>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">이름 / 닉네임</label>
+          <input type="text" id="manualMemberName" placeholder="예: B조 민수"
+            class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">패턴 시작일</label>
+          <input type="date" id="manualMemberStart" value="2027-01-01"
+            class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">반복 패턴 선택</label>
+          <select id="manualMemberPattern" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400">
+            <option value="DAY,DAY,EVE,EVE,NIGHT,NIGHT,O,H">데이·이브닝·나이트 (8일)</option>
+            <option value="D,D,N,N,O,H">주간·야간·비번·휴무 (6일)</option>
+            <option value="DAY,EVE,NIGHT,O">데이·이브닝·나이트·비번 (4일)</option>
+            <option value="D,N,O,H">주간·야간·비번·휴무 (4일)</option>
+            <option value="D,D,D,D,D,H,H">평일 주간 (7일)</option>
+          </select>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button id="btnCancelManualMember" class="flex-1 py-2.5 text-xs font-bold text-slate-600 bg-slate-100 rounded-xl">취소</button>
+          <button id="btnSaveManualMember" class="flex-1 py-2.5 text-xs font-bold text-white bg-pink-500 rounded-xl">추가하기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 확인용 커스텀 모달 -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
+      <div class="modal-anim w-full max-w-xs bg-white rounded-2xl p-5 shadow-2xl space-y-4 text-center">
+        <h3 class="text-sm font-bold text-slate-900" id="confirmTitle">확인</h3>
+        <p class="text-xs text-slate-600 leading-relaxed" id="confirmMessage"></p>
+        <div class="flex gap-2">
+          <button id="btnConfirmCancel" class="flex-1 py-2.5 text-xs font-bold text-slate-600 bg-slate-100 rounded-xl hover:bg-slate-200 transition">취소</button>
+          <button id="btnConfirmOk" class="flex-1 py-2.5 text-xs font-bold text-white bg-rose-600 rounded-xl hover:bg-rose-700 transition">확인</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 토스트 메시지 -->
+    <div id="toastContainer" class="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-[70] w-max max-w-[90vw]"></div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================
+     * 1. 상수 및 2027년 대한민국 법정 공휴일 / 대체공휴일 데이터
+     * ============================================================
+     */
+    const STORAGE_KEY = 'shift_share_app_2027_v2';
+    const GROUP_KEY = 'shift_share_group_2027_v2';
+    const SAVED_LINKS_KEY = 'shift_share_saved_links_2027_v1';
+    const KR_HOLIDAYS_2027 = {
+      '2027-01-01': '신정',
+      '2027-02-06': '설날 연휴',
+      '2027-02-07': '설날',
+      '2027-02-08': '설날 연휴',
+      '2027-02-09': '대체공휴일(설날)',
+      '2027-03-01': '삼일절',
+      '2027-05-05': '어린이날',
+      '2027-05-13': '부처님오신날',
+      '2027-06-06': '현충일',
+      '2027-08-15': '광복절',
+      '2027-08-16': '대체공휴일(광복절)',
+      '2027-09-14': '추석 연휴',
+      '2027-09-15': '추석',
+      '2027-09-16': '추석 연휴',
+      '2027-10-03': '개천절',
+      '2027-10-04': '대체공휴일(개천절)',
+      '2027-10-09': '한글날',
+      '2027-10-11': '대체공휴일(한글날)',
+      '2027-12-25': '성탄절',
+      '2027-12-27': '대체공휴일(성탄절)',
+    };
+
+    // 기본 근무 코드 순서 및 정의 (기존 주간/야간/비번/휴무 + 신규 데이/이브닝/나이트)
+    const SHIFT_CODE_ORDER = ['D', 'N', 'O', 'H', 'DAY', 'EVE', 'NIGHT'];
+
+    const DEFAULT_SHIFT_TYPES = {
+      D: { code: 'D', short: '주', name: '주간', time: '07:00~19:00', color: '#854D0E', bg: '#FEF08A', dot: '#EAB308', isOff: false },
+      N: { code: 'N', short: '야', name: '야간', time: '19:00~07:00', color: '#581C87', bg: '#E9D5FF', dot: '#9333EA', isOff: false },
+      O: { code: 'O', short: '비', name: '비번', time: '야간 후 비번', color: '#374151', bg: '#E5E7EB', dot: '#6B7280', isOff: true },
+      H: { code: 'H', short: '휴', name: '휴무', time: '종일 휴무', color: '#4B5563', bg: '#F3F4F6', dot: '#9CA3AF', isOff: true },
+      DAY: { code: 'DAY', short: 'D', name: '데이', time: '07:00~15:00', color: '#854D0E', bg: '#FEF08A', dot: '#EAB308', isOff: false },
+      EVE: { code: 'EVE', short: 'E', name: '이브닝', time: '15:00~23:00', color: '#1E40AF', bg: '#DBEAFE', dot: '#3B82F6', isOff: false },
+      NIGHT: { code: 'NIGHT', short: 'N', name: '나이트', time: '23:00~07:00', color: '#581C87', bg: '#E9D5FF', dot: '#9333EA', isOff: false },
+    };
+
+    const PROMISE_STYLE = {
+      bg: '#FCE7F3',
+      dot: '#EC4899',
+      color: '#9D174D',
+    };
+
+    const DEFAULT_STATE = {
+      name: '나의 근무표',
+      startDate: '2027-01-01',
+      endDate: '',
+      pattern: ['D', 'D', 'N', 'N', 'O', 'H'],
+      shiftTypes: JSON.parse(JSON.stringify(DEFAULT_SHIFT_TYPES)),
+      overrides: {}, // { '2027-01-05': { code: 'H', memo: '연차' } }
+      promises: {},  // { '2027-01-05': '저녁 모임' }
+    };
+
+    /**
+     * ============================================================
+     * 2. 앱 상태 관리
+     * ============================================================
+     */
+    let myState = sanitizeUserState(loadFromStorage(STORAGE_KEY) || JSON.parse(JSON.stringify(DEFAULT_STATE)));
+    let viewState = myState;
+    let groupMembers = (loadFromStorage(GROUP_KEY) || []).map((m) => ({
+      ...sanitizeUserState(m),
+      id: m.id || 'm_' + Math.random().toString(36).slice(2, 8),
+      visible: m.visible !== false,
+    }));
+    let savedShareLinks = loadFromStorage(SAVED_LINKS_KEY) || [];
+    let isViewingIncomingShare = false;
+    let incomingShareRaw = null;
+
+    let currentYear = 2027;
+    let currentMonth = 0; // 2027년 1월
+    let showHolidayNames = true;
+    let onlyCommonOffHighlight = false;
+
+    let selectedModalDate = null;
+    let selectedModalCode = 'D';
+    let confirmCallback = null;
+
+    /**
+     * 구버전 데이터('E' 근무 등)가 있어도 안전하게 정리
+     */
+    function sanitizeUserState(raw) {
+      const s = {
+        name: (raw && raw.name) || '나의 근무표',
+        startDate: (raw && raw.startDate) || '2027-01-01',
+        endDate: (raw && raw.endDate) || '',
+        pattern: Array.isArray(raw && raw.pattern)
+          ? raw.pattern.filter((c) => SHIFT_CODE_ORDER.includes(c))
+          : ['D', 'D', 'N', 'N', 'O', 'H'],
+        shiftTypes: JSON.parse(JSON.stringify(DEFAULT_SHIFT_TYPES)),
+        overrides: {},
+        promises: (raw && raw.promises && typeof raw.promises === 'object') ? { ...raw.promises } : {},
+      };
+      if (raw && raw.shiftTypes && typeof raw.shiftTypes === 'object') {
+        SHIFT_CODE_ORDER.forEach((code) => {
+          if (raw.shiftTypes[code]) {
+            s.shiftTypes[code] = { ...s.shiftTypes[code], ...raw.shiftTypes[code] };
+          }
+        });
+      }
+      if (raw && raw.overrides && typeof raw.overrides === 'object') {
+        Object.keys(raw.overrides).forEach((d) => {
+          const ov = raw.overrides[d];
+          if (ov) {
+            const validCode = SHIFT_CODE_ORDER.includes(ov.code) ? ov.code : 'D';
+            s.overrides[d] = {
+              code: validCode,
+              memo: ov.memo || '',
+            };
+          }
+        });
+      }
+      return s;
+    }
+
+    function getActiveGroupMembers() {
+      return groupMembers.filter((m) => m.visible !== false);
+    }
+
+    /**
+     * ============================================================
+     * 3. 유틸리티 함수
+     * ============================================================
+     */
+    function formatDate(year, monthIndex, day) {
+      const m = String(monthIndex + 1).padStart(2, '0');
+      const d = String(day).padStart(2, '0');
+      return `${year}-${m}-${d}`;
+    }
+
+    function parseLocalDate(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function diffDays(startStr, targetStr) {
+      const a = parseLocalDate(startStr);
+      const b = parseLocalDate(targetStr);
+      const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
+      const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
+      return Math.floor((utcB - utcA) / 86400000);
+    }
+
+    function encodeSharePayload(payload) {
+      try {
+        const json = JSON.stringify(payload);
+        const bytes = new TextEncoder().encode(json);
+        let binary = '';
+        bytes.forEach((b) => (binary += String.fromCharCode(b)));
+        return encodeURIComponent(btoa(binary));
+      } catch (e) {
+        console.error('Encode error:', e);
+        return '';
+      }
+    }
+
+    function decodeSharePayload(encoded) {
+      try {
+        const clean = encoded.includes('#data=') ? encoded.split('#data=')[1].trim() : encoded.trim();
+        const binary = atob(decodeURIComponent(clean));
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const json = new TextDecoder().decode(bytes);
+        const parsed = JSON.parse(json);
+        if (!parsed) return null;
+
+        // 그룹 전체 공유 포맷 ({ g: [ ... ] })
+        if (Array.isArray(parsed.g)) {
+          return {
+            type: 'group',
+            members: parsed.g.map((m) =>
+              sanitizeUserState({
+                name: m.n,
+                startDate: m.s,
+                endDate: m.e,
+                pattern: m.p,
+                overrides: m.o,
+                promises: m.pr,
+                shiftTypes: m.t,
+              })
+            ),
+          };
+        }
+
+        // 단일 사용자 공유 포맷
+        if (parsed.s && Array.isArray(parsed.p)) {
+          return {
+            type: 'single',
+            user: sanitizeUserState({
+              name: parsed.n,
+              startDate: parsed.s,
+              endDate: parsed.e,
+              pattern: parsed.p,
+              overrides: parsed.o,
+              promises: parsed.pr,
+              shiftTypes: parsed.t,
+            }),
+          };
+        }
+        return null;
+      } catch (e) {
+        console.error('Decode error:', e);
+        return null;
+      }
+    }
+
+    function compactUser(u) {
+      return {
+        n: u.name,
+        s: u.startDate,
+        e: u.endDate || '',
+        p: u.pattern,
+        o: u.overrides || {},
+        pr: u.promises || {},
+        t: u.shiftTypes,
+      };
+    }
+
+    function saveToStorage(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {
+        console.warn('localStorage save failed:', e);
+      }
+    }
+
+    function loadFromStorage(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function showToast(msg, type = 'default') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors =
+        type === 'success'
+          ? 'bg-pink-600 text-white'
+          : type === 'error'
+          ? 'bg-rose-600 text-white'
+          : 'bg-slate-900 text-white';
+      el.className = `toast-anim px-4 py-2.5 rounded-full text-xs font-semibold shadow-lg ${colors}`;
+      el.textContent = msg;
+      container.innerHTML = '';
+      container.appendChild(el);
+    }
+
+    function openConfirm(title, message, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onOk;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (e) {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function getBaseShiftCode(state, dateStr) {
+      if (!state || !state.pattern || state.pattern.length === 0 || !state.startDate) return null;
+      const d = diffDays(state.startDate, dateStr);
+      if (state.endDate && dateStr > state.endDate) return null;
+      const len = state.pattern.length;
+      const idx = ((d % len) + len) % len;
+      return state.pattern[idx];
+    }
+
+    function getEffectiveShift(state, dateStr) {
+      const baseCode = getBaseShiftCode(state, dateStr);
+      const override = state.overrides && state.overrides[dateStr];
+      const code = override ? override.code : baseCode;
+      const types = state.shiftTypes || DEFAULT_SHIFT_TYPES;
+      const info = code ? types[code] || DEFAULT_SHIFT_TYPES[code] : null;
+      return {
+        code,
+        info,
+        baseCode,
+        isOverride: Boolean(override),
+        memo: override ? override.memo || '' : '',
+      };
+    }
+
+    function isOffDay(effective) {
+      return Boolean(effective && effective.info && effective.info.isOff);
+    }
+
+    function getDayPromises(dateStr) {
+      const list = [];
+      if (viewState.promises && viewState.promises[dateStr] !== undefined) {
+        list.push({ owner: viewState.name || '나', title: viewState.promises[dateStr] || '약속' });
+      }
+      getActiveGroupMembers().forEach((m) => {
+        if (m.promises && m.promises[dateStr] !== undefined) {
+          list.push({ owner: m.name, title: m.promises[dateStr] || '약속' });
+        }
+      });
+      return list;
+    }
+
+    /**
+     * ============================================================
+     * 4. 렌더링: 헤더 & 달력 & 통계 & 약속 & 공휴일
+     * ============================================================
+     */
+    function renderHeader() {
+      const header = document.getElementById('appHeader');
+      const banner = document.getElementById('incomingShareBanner');
+
+      if (isViewingIncomingShare) {
+        header.classList.remove('hidden');
+        banner.classList.remove('hidden');
+        document.getElementById('incomingShareName').textContent =
+          incomingShareRaw && incomingShareRaw.type === 'group'
+            ? `그룹(${incomingShareRaw.members.length}명)`
+            : viewState.name || '상대방';
+      } else {
+        header.classList.add('hidden');
+        banner.classList.add('hidden');
+      }
+    }
+
+    function renderCalendar() {
+      document.getElementById('currentMonthLabel').textContent = `${currentYear}년 ${currentMonth + 1}월`;
+
+      // 멤버 비교 바 렌더링
+      const compareBar = document.getElementById('compareActiveBar');
+      const activeMembers = getActiveGroupMembers();
+      if (groupMembers.length > 0 && !isViewingIncomingShare) {
+        compareBar.classList.remove('hidden');
+        document.getElementById('compareActiveSummary').textContent =
+          activeMembers.length > 0
+            ? `나 포함 ${activeMembers.length + 1}명 비교 중`
+            : '표시할 멤버를 선택하세요';
+        const chipsWrap = document.getElementById('compareMemberChips');
+        chipsWrap.innerHTML = groupMembers
+          .map(
+            (m) => `
+            <button type="button" data-member-toggle="${m.id}"
+              class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                m.visible
+                  ? 'bg-slate-900 text-white border-slate-900'
+                  : 'bg-white text-slate-400 border-slate-200'
+              }">
+              ${m.visible ? '✓ ' : ''}${m.name}
+            </button>`
+          )
+          .join('');
+        chipsWrap.querySelectorAll('button').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = groupMembers.find((x) => x.id === btn.dataset.memberToggle);
+            if (target) {
+              target.visible = !target.visible;
+              saveToStorage(GROUP_KEY, groupMembers);
+              renderHeader();
+              renderCalendar();
+            }
+          });
+        });
+      } else {
+        compareBar.classList.add('hidden');
+      }
+
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const todayStr = '2027-01-01';
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement('div');
+        empty.className = 'min-h-[82px] rounded-xl bg-slate-50/50';
+        grid.appendChild(empty);
+      }
+
+      const counts = { D: 0, N: 0, O: 0, H: 0, DAY: 0, EVE: 0, NIGHT: 0 };
+      const monthHolidays = [];
+      const monthPromises = [];
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = formatDate(currentYear, currentMonth, day);
+        const dow = new Date(currentYear, currentMonth, day).getDay();
+        const holidayName = KR_HOLIDAYS_2027[dateStr];
+        if (holidayName) monthHolidays.push({ day, dateStr, name: holidayName });
+
+        const eff = getEffectiveShift(viewState, dateStr);
+        if (eff.code && counts[eff.code] !== undefined) counts[eff.code]++;
+
+        const dayPromises = getDayPromises(dateStr);
+        const hasPromise = dayPromises.length > 0;
+        if (hasPromise) {
+          monthPromises.push({ day, dateStr, list: dayPromises });
+        }
+
+        // 전원(나 + 활성 그룹원) 같이 쉬는 날 계산
+        const memberEffs = activeMembers.map((m) => ({
+          member: m,
+          eff: getEffectiveShift(m, dateStr),
+        }));
+        const allOff =
+          activeMembers.length > 0 &&
+          isOffDay(eff) &&
+          memberEffs.every((x) => isOffDay(x.eff));
+
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        let cls =
+          'min-h-[82px] rounded-xl p-1 flex flex-col items-center justify-start gap-0.5 border text-left transition active:scale-[0.96] relative overflow-hidden ';
+
+        if (dateStr === todayStr) {
+          cls += 'ring-2 ring-slate-900 ring-offset-1 ';
+        }
+
+        if (onlyCommonOffHighlight && activeMembers.length > 0) {
+          cls += allOff
+            ? 'bg-pink-50 border-pink-400 shadow-sm '
+            : 'bg-slate-50/60 border-slate-100 opacity-40 ';
+        } else if (hasPromise) {
+          cls += eff.isOverride
+            ? 'bg-pink-50/80 border-2 border-slate-800 '
+            : 'bg-pink-50/80 border-pink-300 ';
+        } else if (eff.isOverride) {
+          cls += 'bg-white border-2 border-slate-800 ';
+        } else if (allOff) {
+          cls += 'bg-slate-100 border-slate-400 ';
+        } else if (holidayName) {
+          cls += 'bg-rose-50/40 border-rose-100 ';
+        } else {
+          cls += 'bg-white border-slate-100 hover:border-slate-300 ';
+        }
+        cell.className = cls;
+
+        let numColor = 'text-slate-700';
+        if (dow === 0 || holidayName) numColor = 'text-rose-600';
+        else if (dow === 6) numColor = 'text-blue-600';
+
+        let html = `
+          <div class="w-full flex items-center justify-between px-0.5">
+            <span class="text-[11px] font-bold ${numColor}">${day}</span>
+            <span class="flex items-center gap-0.5">
+              ${hasPromise ? '<span class="w-1.5 h-1.5 rounded-full bg-pink-500" title="약속 있음"></span>' : ''}
+            </span>
+          </div>
+        `;
+
+        if (holidayName && showHolidayNames) {
+          const shortName = holidayName.replace('대체공휴일(', '대체(').replace(' 연휴', '');
+          html += `<div class="w-full text-[8.5px] leading-tight font-semibold text-rose-600 truncate px-0.5 text-center">${shortName}</div>`;
+        }
+
+        // 분홍색 약속 배지
+        if (hasPromise) {
+          const firstTitle = dayPromises[0].title;
+          html += `
+            <div class="w-full rounded px-0.5 py-[1px] text-center text-[8.5px] font-bold truncate"
+                 style="background:${PROMISE_STYLE.bg}; color:${PROMISE_STYLE.color}; border:1px solid ${PROMISE_STYLE.dot}55">
+              ${dayPromises.length > 1 ? `약속(${dayPromises.length})` : firstTitle}
+            </div>
+          `;
+        }
+
+        // 내 근무 배지
+        if (eff.info) {
+          const badgeLabel = eff.memo ? eff.memo.slice(0, 4) : eff.info.name;
+          html += `
+            <div class="w-full mt-auto rounded-md py-0.5 text-center text-[10px] font-bold truncate"
+                 style="background:${eff.info.bg}; color:${eff.info.color}; border:1px solid ${eff.info.dot}55">
+              ${badgeLabel}
+            </div>
+          `;
+        }
+
+        // 다중 그룹원 미니 태그/점 표시
+        if (memberEffs.length > 0 && !isViewingIncomingShare) {
+          if (memberEffs.length <= 2) {
+            html += memberEffs
+              .map(({ member, eff: me }) => {
+                if (!me.info) return '';
+                const shortOwner = member.name.slice(0, 2);
+                const shortCode = me.info.short || me.info.name.slice(0, 1);
+                return `
+                  <div class="w-full rounded py-[0.5px] text-center text-[8.5px] font-bold truncate"
+                       style="background:${me.info.bg}; color:${me.info.color}; border:1px solid ${me.info.dot}40">
+                    ${shortOwner}:${shortCode}
+                  </div>`;
+              })
+              .join('');
+          } else {
+            // 3명 이상일 때는 깔끔한 색상 점(노랑/파랑/보라/회색)으로 한눈에 표시
+            html += `<div class="w-full flex items-center justify-center gap-0.5 pt-0.5 flex-wrap">`;
+            memberEffs.forEach(({ member, eff: me }) => {
+              if (!me.info) return;
+              html += `<span class="w-2 h-2 rounded-full border border-white shadow-sm" style="background:${me.info.dot}" title="${member.name}: ${me.info.name}"></span>`;
+            });
+            html += `</div>`;
+          }
+        }
+
+        cell.innerHTML = html;
+        cell.addEventListener('click', () => openOverrideModal(dateStr));
+        grid.appendChild(cell);
+      }
+
+      // 범례
+      const types = viewState.shiftTypes || DEFAULT_SHIFT_TYPES;
+      const legend = document.getElementById('legendContainer');
+      legend.innerHTML =
+        SHIFT_CODE_ORDER.map((code) => {
+          const t = types[code] || DEFAULT_SHIFT_TYPES[code];
+          return `
+            <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border"
+                  style="background:${t.bg}; color:${t.color}; border-color:${t.dot}55">
+              <span class="w-2 h-2 rounded-full" style="background:${t.dot}"></span>
+              ${t.name}
+            </span>`;
+        }).join('') +
+        `
+          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border"
+                style="background:${PROMISE_STYLE.bg}; color:${PROMISE_STYLE.color}; border-color:${PROMISE_STYLE.dot}55">
+            <span class="w-2 h-2 rounded-full" style="background:${PROMISE_STYLE.dot}"></span>
+            약속
+          </span>
+        `;
+    }
+
+    /**
+     * ============================================================
+     * 5. 렌더링: 패턴 설정 탭
+     * ============================================================
+     */
+    function renderPatternTab() {
+      document.getElementById('inputUserName').value = myState.name || '';
+      document.getElementById('inputStartDate').value = myState.startDate || '2027-01-01';
+      document.getElementById('inputEndDate').value = myState.endDate || '';
+      document.getElementById('patternLengthBadge').textContent = `총 ${myState.pattern.length}일 주기`;
+
+      const chipsWrap = document.getElementById('patternChipsContainer');
+      chipsWrap.innerHTML = '';
+
+      if (myState.pattern.length === 0) {
+        chipsWrap.innerHTML = '<span class="text-xs text-slate-400">아래 근무 버튼을 눌러 반복주기 배열을 만들어 주세요.</span>';
+      } else {
+        myState.pattern.forEach((code, idx) => {
+          const t = myState.shiftTypes[code] || DEFAULT_SHIFT_TYPES[code];
+          if (!t) return;
+          const chip = document.createElement('div');
+          chip.className = 'inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-xl border shadow-sm text-xs font-bold';
+          chip.style.backgroundColor = t.bg;
+          chip.style.borderColor = `${t.dot}70`;
+          chip.style.color = t.color;
+
+          chip.innerHTML = `
+            <span class="text-[10px] opacity-65">${idx + 1}일차:</span>
+            <span>${t.name}</span>
+            <button type="button" data-action="left" data-idx="${idx}" class="w-5 h-5 rounded-md hover:bg-black/10 text-[10px]" title="왼쪽 이동">◀</button>
+            <button type="button" data-action="right" data-idx="${idx}" class="w-5 h-5 rounded-md hover:bg-black/10 text-[10px]" title="오른쪽 이동">▶</button>
+            <button type="button" data-action="del" data-idx="${idx}" class="w-5 h-5 rounded-md hover:bg-rose-500 hover:text-white text-xs" title="삭제">×</button>
+          `;
+          chipsWrap.appendChild(chip);
+        });
+      }
+
+      const addWrap = document.getElementById('addShiftButtons');
+      addWrap.innerHTML = '';
+      SHIFT_CODE_ORDER.forEach((code) => {
+        const t = myState.shiftTypes[code] || DEFAULT_SHIFT_TYPES[code];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-2.5 py-2 rounded-xl text-xs font-bold border shadow-sm active:scale-95 transition text-center';
+        btn.style.backgroundColor = t.bg;
+        btn.style.color = t.color;
+        btn.style.borderColor = `${t.dot}70`;
+        btn.textContent = `+ ${t.name}`;
+        btn.addEventListener('click', () => {
+          myState.pattern.push(t.code);
+          saveToStorage(STORAGE_KEY, myState);
+          renderPatternTab();
+        });
+        addWrap.appendChild(btn);
+      });
+
+      const editor = document.getElementById('shiftTypesEditor');
+      editor.innerHTML = '';
+      SHIFT_CODE_ORDER.forEach((code) => {
+        const t = myState.shiftTypes[code] || DEFAULT_SHIFT_TYPES[code];
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 bg-white p-2.5 rounded-xl border border-slate-200';
+        row.innerHTML = `
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0"
+               style="background:${t.bg}; color:${t.color}; border:1px solid ${t.dot}55">${t.short || t.name.slice(0, 1)}</div>
+          <input type="text" data-code="${t.code}" data-field="name" value="${t.name}"
+            class="shift-edit w-16 px-2 py-1 text-xs font-bold bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-400" />
+          <input type="text" data-code="${t.code}" data-field="time" value="${t.time}"
+            class="shift-edit flex-1 min-w-0 px-2 py-1 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-400" />
+          <input type="color" data-code="${t.code}" data-field="bg" value="${t.bg}"
+            class="shift-edit w-7 h-7 rounded cursor-pointer border-0 bg-transparent shrink-0" title="배경색" />
+        `;
+        editor.appendChild(row);
+      });
+
+      editor.querySelectorAll('.shift-edit').forEach((el) => {
+        el.addEventListener('change', (e) => {
+          const code = e.target.dataset.code;
+          const field = e.target.dataset.field;
+          myState.shiftTypes[code][field] = e.target.value;
+          saveToStorage(STORAGE_KEY, myState);
+          renderPatternTab();
+          renderCalendar();
+        });
+      });
+    }
+
+    /**
+     * ============================================================
+     * 6. 렌더링: 공유 / 다중 그룹 탭
+     * ============================================================
+     */
+    function buildMyShareUrl() {
+      const baseUrl = window.location.href.split('#')[0];
+      return `${baseUrl}#data=${encodeSharePayload(compactUser(myState))}`;
+    }
+
+    function buildGroupShareUrl() {
+      const baseUrl = window.location.href.split('#')[0];
+      const all = [compactUser(myState), ...groupMembers.map(compactUser)];
+      return `${baseUrl}#data=${encodeSharePayload({ g: all })}`;
+    }
+
+    function buildCustomShareUrl(memberIds) {
+      const baseUrl = window.location.href.split('#')[0];
+      const selected = groupMembers.filter((m) => memberIds.includes(m.id));
+      if (selected.length === 0) {
+        return `${baseUrl}#data=${encodeSharePayload(compactUser(myState))}`;
+      }
+      const all = [compactUser(myState), ...selected.map(compactUser)];
+      return `${baseUrl}#data=${encodeSharePayload({ g: all })}`;
+    }
+
+    function renderShareTab() {
+      document.getElementById('shareUrlPreview').textContent = buildMyShareUrl();
+      document.getElementById('groupCountBadge').textContent = groupMembers.length;
+
+      // 목적별 공유 링크 - 멤버 선택 체크박스
+      const cbWrap = document.getElementById('shareLinkMemberCheckboxes');
+      if (groupMembers.length === 0) {
+        cbWrap.innerHTML = '<span class="text-[11px] text-slate-400">추가된 멤버가 없어 내 근무표만 포함됩니다.</span>';
+      } else {
+        cbWrap.innerHTML = groupMembers
+          .map(
+            (m) => `
+            <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-50 border border-slate-200 cursor-pointer">
+              <input type="checkbox" class="share-link-member-cb rounded accent-pink-500" value="${m.id}" checked />
+              <span>${m.name}</span>
+            </label>`
+          )
+          .join('');
+      }
+
+      // 저장된 목적별 공유 링크 목록
+      document.getElementById('savedLinksCountBadge').textContent = savedShareLinks.length;
+      const savedList = document.getElementById('savedShareLinksList');
+      if (savedShareLinks.length === 0) {
+        savedList.innerHTML =
+          '<div class="text-center text-xs text-slate-400 py-3 bg-slate-50 rounded-xl border border-dashed border-slate-200">저장된 공유 링크가 없습니다.</div>';
+      } else {
+        savedList.innerHTML = savedShareLinks
+          .map(
+            (link) => `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-900 truncate">${link.title}</div>
+                  <div class="text-[10px] text-slate-500 truncate">포함: ${link.memberLabel}</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-link-action="copy" data-link-id="${link.id}"
+                    class="px-2.5 py-1 text-[10px] font-bold bg-pink-500 text-white rounded-lg hover:bg-pink-600">
+                    복사
+                  </button>
+                  <button type="button" data-link-action="del" data-link-id="${link.id}"
+                    class="w-6 h-6 rounded-lg bg-white border border-slate-200 text-rose-500 hover:bg-rose-50 font-bold text-xs">
+                    ×
+                  </button>
+                </div>
+              </div>
+              <div class="text-[10px] font-mono text-slate-400 truncate bg-white px-2 py-1 rounded border border-slate-100">${link.url}</div>
+            </div>`
+          )
+          .join('');
+
+        savedList.querySelectorAll('button').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.linkId;
+            if (btn.dataset.linkAction === 'copy') {
+              const target = savedShareLinks.find((l) => l.id === id);
+              if (target && copyTextFallback(target.url)) {
+                showToast(`[${target.title}] 링크가 복사되었습니다!`, 'success');
+              } else {
+                showToast('복사에 실패했습니다.', 'error');
+              }
+            } else if (btn.dataset.linkAction === 'del') {
+              savedShareLinks = savedShareLinks.filter((l) => l.id !== id);
+              saveToStorage(SAVED_LINKS_KEY, savedShareLinks);
+              renderShareTab();
+              showToast('공유 링크를 삭제했습니다.');
+            }
+          });
+        });
+      }
+
+      const list = document.getElementById('groupMembersList');
+      if (groupMembers.length === 0) {
+        list.innerHTML =
+          '<div class="text-center text-xs text-slate-400 py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">아직 추가된 멤버가 없습니다.</div>';
+        return;
+      }
+
+      list.innerHTML = groupMembers
+        .map(
+          (m) => `
+          <div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${
+            m.visible ? 'bg-white border-slate-200' : 'bg-slate-50 border-slate-100 opacity-60'
+          }">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">${m.name}</div>
+              <div class="text-[10px] text-slate-500 mt-0.5 truncate">${m.startDate}${m.endDate ? ` ~ ${m.endDate}` : ' 시작'} · ${m.pattern.join('-')}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-action="toggle" data-id="${m.id}"
+                class="px-2 py-1 text-[10px] font-bold rounded-lg ${
+                  m.visible ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-600'
+                }">
+                ${m.visible ? '표시중' : '숨김'}
+              </button>
+              <button type="button" data-action="del" data-id="${m.id}"
+                class="w-7 h-7 rounded-lg bg-rose-50 text-rose-500 hover:bg-rose-100 font-bold text-xs">
+                ×
+              </button>
+            </div>
+          </div>`
+        )
+        .join('');
+
+      list.querySelectorAll('button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.id;
+          if (btn.dataset.action === 'toggle') {
+            const target = groupMembers.find((x) => x.id === id);
+            if (target) target.visible = !target.visible;
+          } else if (btn.dataset.action === 'del') {
+            groupMembers = groupMembers.filter((x) => x.id !== id);
+          }
+          saveToStorage(GROUP_KEY, groupMembers);
+          renderShareTab();
+          renderHeader();
+          renderCalendar();
+        });
+      });
+    }
+
+    /**
+     * ============================================================
+     * 7. 개별 날짜 수정 & 약속 모달
+     * ============================================================
+     */
+    function openOverrideModal(dateStr) {
+      selectedModalDate = dateStr;
+      const [y, m, d] = dateStr.split('-').map(Number);
+      document.getElementById('modalDateTitle').textContent = `${y}년 ${m}월 ${d}일`;
+
+      const holidayName = KR_HOLIDAYS_2027[dateStr];
+      const hBadge = document.getElementById('modalHolidayBadge');
+      if (holidayName) {
+        hBadge.textContent = holidayName;
+        hBadge.classList.remove('hidden');
+      } else {
+        hBadge.classList.add('hidden');
+      }
+
+      const eff = getEffectiveShift(viewState, dateStr);
+      const baseInfo = eff.baseCode ? (viewState.shiftTypes[eff.baseCode] || DEFAULT_SHIFT_TYPES[eff.baseCode]) : null;
+      document.getElementById('modalBaseShiftDesc').textContent = baseInfo
+        ? `기본 패턴: ${baseInfo.name}(${baseInfo.code}) · ${baseInfo.time}`
+        : '기본 패턴 없음';
+
+      // 이날 그룹원 근무 요약
+      const activeMembers = getActiveGroupMembers();
+      const groupWrap = document.getElementById('modalGroupStatusWrap');
+      if (activeMembers.length > 0 && !isViewingIncomingShare) {
+        groupWrap.classList.remove('hidden');
+        document.getElementById('modalGroupStatusList').innerHTML = activeMembers
+          .map((gm) => {
+            const gEff = getEffectiveShift(gm, dateStr);
+            if (!gEff.info) return '';
+            const gp = gm.promises && gm.promises[dateStr] !== undefined ? ` · 약속:${gm.promises[dateStr] || 'O'}` : '';
+            return `
+              <span class="px-2 py-1 rounded-lg text-[10px] font-bold border"
+                    style="background:${gEff.info.bg}; color:${gEff.info.color}; border-color:${gEff.info.dot}55">
+                ${gm.name}: ${gEff.info.name}${gp}
+              </span>`;
+          })
+          .join('');
+      } else {
+        groupWrap.classList.add('hidden');
+      }
+
+      // 읽기 전용 공유 화면이면 수정 섹션 숨김
+      const myEditSec = document.getElementById('modalMyEditSection');
+      const saveBtn = document.getElementById('btnSaveOverride');
+      const delBtn = document.getElementById('btnDeleteOverride');
+      if (isViewingIncomingShare) {
+        myEditSec.classList.add('hidden');
+        saveBtn.classList.add('hidden');
+        delBtn.classList.add('hidden');
+      } else {
+        myEditSec.classList.remove('hidden');
+        saveBtn.classList.remove('hidden');
+        delBtn.classList.remove('hidden');
+      }
+
+      // 약속 데이터 반영
+      const hasMyPromise = myState.promises && myState.promises[dateStr] !== undefined;
+      const pToggle = document.getElementById('modalPromiseToggle');
+      const pWrap = document.getElementById('modalPromiseTitleWrap');
+      const pInput = document.getElementById('modalPromiseTitleInput');
+      pToggle.checked = hasMyPromise;
+      pWrap.classList.toggle('hidden', !hasMyPromise);
+      pInput.value = hasMyPromise ? myState.promises[dateStr] : '';
+      pToggle.disabled = isViewingIncomingShare;
+      pInput.disabled = isViewingIncomingShare;
+
+      selectedModalCode = eff.code || 'H';
+
+      renderModalShiftOptions();
+      document.getElementById('overrideModal').classList.remove('hidden');
+    }
+
+    function renderModalShiftOptions() {
+      const wrap = document.getElementById('modalShiftOptions');
+      wrap.innerHTML = '';
+      SHIFT_CODE_ORDER.forEach((code) => {
+        const t = myState.shiftTypes[code] || DEFAULT_SHIFT_TYPES[code];
+        const active = selectedModalCode === t.code;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `py-2.5 px-1 rounded-xl text-[11px] font-bold border transition ${
+          active ? 'ring-2 ring-slate-900 scale-[1.03]' : 'opacity-75 hover:opacity-100'
+        }`;
+        btn.style.backgroundColor = t.bg;
+        btn.style.color = t.color;
+        btn.style.borderColor = active ? t.dot : `${t.dot}50`;
+        btn.textContent = t.name;
+        btn.addEventListener('click', () => {
+          selectedModalCode = t.code;
+          renderModalShiftOptions();
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    function closeOverrideModal() {
+      document.getElementById('overrideModal').classList.add('hidden');
+      selectedModalDate = null;
+    }
+
+    /**
+     * ============================================================
+     * 8. 탭 전환 및 이벤트 바인딩
+     * ============================================================
+     */
+    function switchTab(tabName) {
+      ['calendar', 'pattern', 'share'].forEach((name) => {
+        const sec = document.getElementById(`tab-${name}`);
+        if (name === tabName) sec.classList.remove('hidden');
+        else sec.classList.add('hidden');
+      });
+
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-slate-900', isActive);
+        btn.classList.toggle('text-slate-400', !isActive);
+        btn.querySelector('span').classList.toggle('font-bold', isActive);
+        btn.querySelector('span').classList.toggle('font-medium', !isActive);
+      });
+
+      if (tabName === 'calendar') renderCalendar();
+      if (tabName === 'pattern') renderPatternTab();
+      if (tabName === 'share') renderShareTab();
+    }
+
+    function checkUrlHashOnLoad() {
+      const hash = window.location.hash;
+      if (hash && hash.includes('data=')) {
+        const decoded = decodeSharePayload(hash);
+        if (decoded) {
+          incomingShareRaw = decoded;
+          isViewingIncomingShare = true;
+          if (decoded.type === 'single') {
+            viewState = decoded.user;
+            showToast(`${decoded.user.name}님의 근무표를 불러왔습니다.`, 'success');
+          } else if (decoded.type === 'group' && decoded.members.length > 0) {
+            viewState = decoded.members[0];
+            showToast(`그룹(${decoded.members.length}명) 공유 링크를 불러왔습니다.`, 'success');
+          }
+        }
+      }
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('btnPrevMonth').addEventListener('click', () => {
+        currentMonth--;
+        if (currentMonth < 0) {
+          currentMonth = 11;
+          currentYear--;
+        }
+        renderCalendar();
+      });
+      document.getElementById('btnNextMonth').addEventListener('click', () => {
+        currentMonth++;
+        if (currentMonth > 11) {
+          currentMonth = 0;
+          currentYear++;
+        }
+        renderCalendar();
+      });
+
+      document.getElementById('toggleOnlyCommonOff').addEventListener('change', (e) => {
+        onlyCommonOffHighlight = e.target.checked;
+        renderCalendar();
+      });
+
+      // 공유 배너 액션
+      document.getElementById('btnDismissShared').addEventListener('click', () => {
+        isViewingIncomingShare = false;
+        incomingShareRaw = null;
+        viewState = myState;
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        renderHeader();
+        renderCalendar();
+        showToast('내 근무표로 돌아왔습니다.');
+      });
+
+      document.getElementById('btnSaveSharedToGroup').addEventListener('click', () => {
+        if (!incomingShareRaw) return;
+        const toAdd =
+          incomingShareRaw.type === 'group' ? incomingShareRaw.members : [incomingShareRaw.user];
+        toAdd.forEach((u) => {
+          groupMembers.push({
+            ...u,
+            id: 'm_' + Math.random().toString(36).slice(2, 8),
+            visible: true,
+          });
+        });
+        saveToStorage(GROUP_KEY, groupMembers);
+        isViewingIncomingShare = false;
+        incomingShareRaw = null;
+        viewState = myState;
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        renderHeader();
+        renderCalendar();
+        showToast(`${toAdd.length}명의 근무표를 그룹에 추가했습니다!`, 'success');
+      });
+
+      // 패턴 설정
+      document.getElementById('inputUserName').addEventListener('input', (e) => {
+        myState.name = e.target.value;
+        saveToStorage(STORAGE_KEY, myState);
+        if (!isViewingIncomingShare) renderHeader();
+      });
+
+      document.getElementById('inputStartDate').addEventListener('change', (e) => {
+        myState.startDate = e.target.value;
+        if (myState.endDate && myState.endDate < myState.startDate) {
+          myState.endDate = '';
+          document.getElementById('inputEndDate').value = '';
+          showToast('종료일이 시작일보다 빨라 초기화되었습니다.');
+        }
+        saveToStorage(STORAGE_KEY, myState);
+      });
+
+      document.getElementById('inputEndDate').addEventListener('change', (e) => {
+        const val = e.target.value;
+        if (val && myState.startDate && val < myState.startDate) {
+          showToast('종료일은 시작일 이후로 설정해 주세요.', 'error');
+          e.target.value = myState.endDate || '';
+          return;
+        }
+        myState.endDate = val;
+        saveToStorage(STORAGE_KEY, myState);
+      });
+
+      document.getElementById('btnClearEndDate').addEventListener('click', () => {
+        myState.endDate = '';
+        document.getElementById('inputEndDate').value = '';
+        saveToStorage(STORAGE_KEY, myState);
+        showToast('종료일이 해제되어 계속 반복됩니다.');
+      });
+
+      document.getElementById('btnDuplicatePattern').addEventListener('click', () => {
+        if (myState.pattern.length === 0) {
+          showToast('복제할 근무가 없습니다.', 'error');
+          return;
+        }
+        myState.pattern = [...myState.pattern, ...myState.pattern];
+        saveToStorage(STORAGE_KEY, myState);
+        renderPatternTab();
+        showToast('현재 배열을 1회 복제했습니다.', 'success');
+      });
+
+      document.getElementById('patternChipsContainer').addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const idx = Number(btn.dataset.idx);
+        const action = btn.dataset.action;
+        if (action === 'del') {
+          myState.pattern.splice(idx, 1);
+        } else if (action === 'left' && idx > 0) {
+          [myState.pattern[idx - 1], myState.pattern[idx]] = [myState.pattern[idx], myState.pattern[idx - 1]];
+        } else if (action === 'right' && idx < myState.pattern.length - 1) {
+          [myState.pattern[idx], myState.pattern[idx + 1]] = [myState.pattern[idx + 1], myState.pattern[idx]];
+        }
+        saveToStorage(STORAGE_KEY, myState);
+        renderPatternTab();
+      });
+
+      document.getElementById('btnClearPattern').addEventListener('click', () => {
+        myState.pattern = [];
+        saveToStorage(STORAGE_KEY, myState);
+        renderPatternTab();
+      });
+
+      document.getElementById('btnResetShiftTypes').addEventListener('click', () => {
+        myState.shiftTypes = JSON.parse(JSON.stringify(DEFAULT_SHIFT_TYPES));
+        saveToStorage(STORAGE_KEY, myState);
+        renderPatternTab();
+        showToast('기본 색상(노랑/파랑/보라/회색)으로 복원되었습니다.');
+      });
+
+      document.getElementById('btnSavePatternAndView').addEventListener('click', () => {
+        saveToStorage(STORAGE_KEY, myState);
+        isViewingIncomingShare = false;
+        viewState = myState;
+        renderHeader();
+        switchTab('calendar');
+        showToast('패턴 설정이 저장되었습니다.', 'success');
+      });
+
+      // 공유 링크 복사
+      document.getElementById('btnCopyMyShareLink').addEventListener('click', () => {
+        const url = buildMyShareUrl();
+        document.getElementById('shareUrlPreview').textContent = url;
+        if (copyTextFallback(url)) showToast('내 근무표 공유 링크가 복사되었습니다!', 'success');
+        else showToast('복사에 실패했습니다.', 'error');
+      });
+
+      document.getElementById('btnCopyGroupShareLink').addEventListener('click', () => {
+        const url = buildGroupShareUrl();
+        document.getElementById('shareUrlPreview').textContent = url;
+        if (copyTextFallback(url)) showToast('전체 공유 링크가 복사되었습니다!', 'success');
+        else showToast('복사에 실패했습니다.', 'error');
+      });
+
+      document.getElementById('btnCreateNamedShareLink').addEventListener('click', () => {
+        const titleInput = document.getElementById('inputShareLinkTitle');
+        const title = titleInput.value.trim() || `공유 링크 #${savedShareLinks.length + 1}`;
+        const checkedIds = Array.from(document.querySelectorAll('.share-link-member-cb:checked')).map(
+          (cb) => cb.value
+        );
+        const selectedNames = groupMembers
+          .filter((m) => checkedIds.includes(m.id))
+          .map((m) => m.name);
+        const memberLabel = [myState.name || '나', ...selectedNames].join(', ');
+        const url = buildCustomShareUrl(checkedIds);
+
+        savedShareLinks.unshift({
+          id: 'lnk_' + Math.random().toString(36).slice(2, 8),
+          title,
+          memberLabel,
+          url,
+        });
+        saveToStorage(SAVED_LINKS_KEY, savedShareLinks);
+        titleInput.value = '';
+        renderShareTab();
+        showToast(`[${title}] 링크가 생성되었습니다!`, 'success');
+      });
+
+      // 링크로 멤버 추가
+      document.getElementById('btnAddMemberFromLink').addEventListener('click', () => {
+        const raw = document.getElementById('inputCompareLink').value.trim();
+        if (!raw) {
+          showToast('상대방의 공유 링크를 붙여넣어 주세요.', 'error');
+          return;
+        }
+        const decoded = decodeSharePayload(raw);
+        if (!decoded) {
+          showToast('올바른 공유 링크 형식이 아닙니다.', 'error');
+          return;
+        }
+        const toAdd = decoded.type === 'group' ? decoded.members : [decoded.user];
+        toAdd.forEach((u) => {
+          groupMembers.push({
+            ...u,
+            id: 'm_' + Math.random().toString(36).slice(2, 8),
+            visible: true,
+          });
+        });
+        saveToStorage(GROUP_KEY, groupMembers);
+        document.getElementById('inputCompareLink').value = '';
+        renderShareTab();
+        renderHeader();
+        renderCalendar();
+        showToast(`${toAdd.length}명의 멤버를 그룹에 추가했습니다!`, 'success');
+      });
+
+      // 멤버 직접 추가 모달
+      document.getElementById('btnOpenManualMemberModal').addEventListener('click', () => {
+        document.getElementById('manualMemberName').value = '';
+        document.getElementById('manualMemberModal').classList.remove('hidden');
+      });
+      document.getElementById('btnCancelManualMember').addEventListener('click', () => {
+        document.getElementById('manualMemberModal').classList.add('hidden');
+      });
+      document.getElementById('btnSaveManualMember').addEventListener('click', () => {
+        const name = document.getElementById('manualMemberName').value.trim() || `멤버${groupMembers.length + 1}`;
+        const startDate = document.getElementById('manualMemberStart').value || '2027-01-01';
+        const pattern = document.getElementById('manualMemberPattern').value.split(',');
+        groupMembers.push({
+          ...sanitizeUserState({ name, startDate, pattern }),
+          id: 'm_' + Math.random().toString(36).slice(2, 8),
+          visible: true,
+        });
+        saveToStorage(GROUP_KEY, groupMembers);
+        document.getElementById('manualMemberModal').classList.add('hidden');
+        renderShareTab();
+        renderHeader();
+        renderCalendar();
+        showToast(`${name}님이 추가되었습니다!`, 'success');
+      });
+
+      document.getElementById('btnClearAllMembers').addEventListener('click', () => {
+        if (groupMembers.length === 0) return;
+        openConfirm('그룹 전체 삭제', '추가된 모든 그룹 멤버를 삭제할까요?', () => {
+          groupMembers = [];
+          saveToStorage(GROUP_KEY, groupMembers);
+          renderShareTab();
+          renderHeader();
+          renderCalendar();
+          showToast('그룹 멤버를 모두 삭제했습니다.');
+        });
+      });
+
+      // 초기화 버튼
+      document.getElementById('btnClearOverrides').addEventListener('click', () => {
+        openConfirm('수정/약속 초기화', '날짜별 근무 수정 기록과 등록된 약속을 모두 삭제할까요?', () => {
+          myState.overrides = {};
+          myState.promises = {};
+          saveToStorage(STORAGE_KEY, myState);
+          renderCalendar();
+          showToast('수정 및 약속 기록이 초기화되었습니다.');
+        });
+      });
+
+      document.getElementById('btnResetAll').addEventListener('click', () => {
+        openConfirm('전체 초기화', '내 설정, 약속, 그룹 멤버를 모두 처음 상태로 되돌릴까요?', () => {
+          myState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+          groupMembers = [];
+          viewState = myState;
+          isViewingIncomingShare = false;
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(GROUP_KEY);
+          renderHeader();
+          renderCalendar();
+          renderPatternTab();
+          renderShareTab();
+          showToast('모든 데이터가 초기화되었습니다.');
+        });
+      });
+
+      // 모달 내 약속 토글
+      document.getElementById('modalPromiseToggle').addEventListener('change', (e) => {
+        document.getElementById('modalPromiseTitleWrap').classList.toggle('hidden', !e.target.checked);
+      });
+
+      // 모달 버튼
+      document.getElementById('btnCloseModal').addEventListener('click', closeOverrideModal);
+      document.getElementById('overrideModal').addEventListener('click', (e) => {
+        if (e.target.id === 'overrideModal') closeOverrideModal();
+      });
+
+      document.getElementById('btnSaveOverride').addEventListener('click', () => {
+        if (!selectedModalDate || isViewingIncomingShare) return;
+        const baseCode = getBaseShiftCode(myState, selectedModalDate);
+
+        if (selectedModalCode !== baseCode) {
+          myState.overrides[selectedModalDate] = { code: selectedModalCode, memo: '' };
+        } else {
+          delete myState.overrides[selectedModalDate];
+        }
+
+        const isPromise = document.getElementById('modalPromiseToggle').checked;
+        if (isPromise) {
+          myState.promises[selectedModalDate] = document.getElementById('modalPromiseTitleInput').value.trim() || '약속';
+        } else {
+          delete myState.promises[selectedModalDate];
+        }
+
+        saveToStorage(STORAGE_KEY, myState);
+        closeOverrideModal();
+        renderCalendar();
+        showToast('근무 및 약속이 저장되었습니다.', 'success');
+      });
+
+      document.getElementById('btnDeleteOverride').addEventListener('click', () => {
+        if (!selectedModalDate || isViewingIncomingShare) return;
+        delete myState.overrides[selectedModalDate];
+        delete myState.promises[selectedModalDate];
+        saveToStorage(STORAGE_KEY, myState);
+        closeOverrideModal();
+        renderCalendar();
+        showToast('기본 패턴으로 복원되었습니다.');
+      });
+
+      // 확인 모달
+      document.getElementById('btnConfirmCancel').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        confirmCallback = null;
+      });
+      document.getElementById('btnConfirmOk').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+        if (typeof confirmCallback === 'function') confirmCallback();
+        confirmCallback = null;
+      });
+    }
+
+    window.addEventListener('load', () => {
+      checkUrlHashOnLoad();
+      bindEvents();
+      renderHeader();
+      renderCalendar();
+      renderPatternTab();
+      renderShareTab();
+    });
+  </script>
+</body>
+</html>
